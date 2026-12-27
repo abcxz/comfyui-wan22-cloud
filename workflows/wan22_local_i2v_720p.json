@@ -1,0 +1,46 @@
+{
+  "last_node_id": 8,
+  "last_link_id": 9,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "widgets_values": ["wan2.2_i2v_14B_fp8_e4m3fn.safetensors", "fp8_e4m3fn"]
+    },
+    {
+      "id": 2,
+      "type": "CLIPLoader",
+      "widgets_values": ["umt5_xxl_fp8_e4m3fn_scaled.safetensors", "wan"]
+    },
+    {
+      "id": 3,
+      "type": "VAELoader",
+      "widgets_values": ["wan_2.1_vae.safetensors"]
+    },
+    {
+      "id": 4,
+      "type": "CLIPTextEncode",
+      "widgets_values": ["Cinematic drone shot over misty pine forest at dawn"]
+    },
+    {
+      "id": 5,
+      "type": "WanImageToVideo",
+      "widgets_values": [1280, 720, 81, 1]
+    },
+    {
+      "id": 6,
+      "type": "KSampler",
+      "widgets_values": [42, "fixed", 4, 1.0, "euler", "simple", 1.0]
+    },
+    {
+      "id": 7,
+      "type": "VAEDecode"
+    },
+    {
+      "id": 8,
+      "type": "VHS_VideoCombine",
+      "widgets_values": [16, 0, "video/h264-mp4", "wan22_local"]
+    }
+  ],
+  "version": 0.4
+}
