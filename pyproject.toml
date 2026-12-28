@@ -1,0 +1,14 @@
+[project]
+name = "comfyui-wan22-cloud"
+description = "Zero-dependency ComfyUI custom node for cloud Wan 2.2 text-to-video (50 clips for $5, optional natural-camera LoRA) via Matchy Studio."
+version = "1.0.0"
+license = { file = "LICENSE" }
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/abcxz/comfyui-wan22-cloud"
+
+[tool.comfy]
+PublisherId = "matchylabs"
+DisplayName = "Wan 2.2 Cloud Generate (Matchy Labs)"
+Icon = "https://studio.matchylabs.xyz/icon.svg"
