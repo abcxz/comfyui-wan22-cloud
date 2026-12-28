@@ -1,6 +1,6 @@
 # comfyui-wan22-cloud
 
-Zero-dependency ComfyUI custom node for **Wan 2.2 T2V-A14B (4-step Lightning)** on Modal A100 via [Matchy Studio](https://studio.matchylabs.xyz/studio?src=github) — plus a local Wan 2.2 720p workflow JSON for GPU owners.
+Zero-dependency ComfyUI custom node for **Wan 2.2 T2V-A14B (4-step Lightning)** in the cloud via [Matchy Studio](https://studio.matchylabs.xyz/studio?src=github) — plus a local Wan 2.2 720p workflow JSON for GPU owners.
 
 ## Why?
 - **No VRAM? No problem:** Run Wan 2.2 (`832×480`, 5 seconds, ~55s warm) at **$0.08–$0.10 per clip** (50 clips for **$5**, 100 for **$10**, 250 for **$20** — credits never expire, no subscription).
