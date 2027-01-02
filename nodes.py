@@ -220,10 +220,24 @@ class Wan22CloudGenerateNode:
                     "STRING",
                     {
                         "default": "",
-                        "tooltip": "Leave blank and set MATCHY_API_KEY env var so credentials are never saved in workflow JSONs.",
+                        "tooltip": "Leave blank to run 1 free 2s HD preview, or set MATCHY_API_KEY env var for full 5s HD clips.",
                     },
                 ),
                 "image_url": ("STRING", {"default": ""}),
+                "remove_ai_look": (
+                    "BOOLEAN",
+                    {
+                        "default": True,
+                        "tooltip": "Apply Matchy Enhance camera realism finishing at no extra credit cost.",
+                    },
+                ),
+                "hd_upscale": (
+                    "BOOLEAN",
+                    {
+                        "default": True,
+                        "tooltip": "2x GPU upscale Wan 2.2 outputs to 1664x960 HD at no extra credit cost.",
+                    },
+                ),
             },
         }
 
@@ -240,31 +254,50 @@ class Wan22CloudGenerateNode:
         natural_look=True,
         api_key="",
         image_url="",
+        remove_ai_look=True,
+        hd_upscale=True,
     ):
         root, base_host, base_port = _resolve_base_url()
         token = os.environ.get("MATCHY_API_KEY", "").strip() or (api_key or "").strip()
+        use_trial = False
         if not token:
-            raise RuntimeError(
-                "Missing MATCHY_API_KEY environment variable (preferred so keys stay out of workflow JSONs). "
-                f"Get 50 clips for $5 or try 1 free 2s preview at {STUDIO_URL}"
+            if model != "wan-2.2-t2v":
+                raise RuntimeError(
+                    "Missing MATCHY_API_KEY environment variable for this model. "
+                    f"Select wan-2.2-t2v to run 1 free 2s HD preview, or get 50 clips for $5 at {STUDIO_URL}"
+                )
+            use_trial = True
+            print(
+                f"[Matchy Studio] No MATCHY_API_KEY set. Running 1 free 2s HD preview. "
+                f"Get 50 full 5s HD clips for $5 at {STUDIO_URL}",
+                flush=True,
             )
 
         payload = {
             "model": model,
             "prompt": (prompt or "").strip(),
-            "duration": int(duration),
-            "source": "comfyui",
+            "duration": 2 if use_trial else int(duration),
+            "source": "comfyui-wan22-cloud" if use_trial else "comfyui",
         }
-        if model == "wan-2.2-t2v" and natural_look:
-            payload["settings"] = {"lora": "phone"}
+        if use_trial:
+            payload["trial"] = True
+        if model == "wan-2.2-t2v":
+            settings = {}
+            if natural_look:
+                settings["lora"] = "phone"
+            if remove_ai_look:
+                settings["refine"] = True
+            if hd_upscale:
+                settings["upscale"] = True
+            if settings:
+                payload["settings"] = settings
         if (image_url or "").strip():
             payload["image_url"] = _validate_https_image_url(image_url)
 
         opener = _build_https_opener(root, base_host, base_port)
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {token}",
-        }
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
 
         req = urllib.request.Request(
             f"{root}/v1/generate",
@@ -282,7 +315,7 @@ class Wan22CloudGenerateNode:
             except Exception:
                 msg = detail
             if exc.code == 402:
-                raise RuntimeError(f"{msg} — top up at {STUDIO_URL}") from exc
+                raise RuntimeError(f"{msg} Get 50 full 5s HD clips for $5 at {STUDIO_URL}") from exc
             raise RuntimeError(f"Matchy Studio returned HTTP {exc.code}: {msg}") from exc
 
         job_id = _validate_job_id(created.get("job_id"))

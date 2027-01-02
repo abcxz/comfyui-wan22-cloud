@@ -231,6 +231,60 @@ class Wan22CloudNodeSecurityTests(unittest.TestCase):
                         self.assertEqual(f.read(), b"fake-mp4-bytes")
                     self.assertEqual(len(seen_urls), 3)
 
+    def test_zero_key_trial_forwards_hd_settings_and_handles_402(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = os.path.join(tmp, "comfy_out")
+            fake_mod = types.SimpleNamespace(get_output_directory=lambda: out_dir)
+            seen = {}
+
+            class _TrialOpener:
+                def open(self, req, timeout=30):
+                    url = req.full_url if isinstance(req, urllib.request.Request) else req
+                    if url.endswith("/v1/generate"):
+                        seen["headers"] = {k.lower(): v for k, v in req.headers.items()}
+                        seen["payload"] = json.loads(req.data.decode("utf-8"))
+                        return _FakeResponse(json.dumps({"job_id": "job_trial1"}).encode("utf-8"))
+                    if url.endswith("/v1/jobs/job_trial1"):
+                        return _FakeResponse(
+                            json.dumps({"status": "completed", "output_url": "/api/v1/jobs/job_trial1/file?exp=1&sig=abc"}).encode("utf-8")
+                        )
+                    return _FakeResponse(b"hd-trial", {"Content-Length": "8"})
+
+            with mock.patch.dict(os.environ, {}, clear=True):
+                with mock.patch.dict(sys.modules, {"folder_paths": fake_mod}):
+                    with mock.patch.object(nodes, "_build_https_opener", return_value=_TrialOpener()):
+                        (saved_path,) = nodes.Wan22CloudGenerateNode().generate(
+                            prompt="A neon Tokyo street",
+                            model="wan-2.2-t2v",
+                            duration=5,
+                            natural_look=True,
+                            remove_ai_look=True,
+                            hd_upscale=True,
+                        )
+            self.assertNotIn("authorization", seen["headers"])
+            self.assertEqual(seen["payload"]["trial"], True)
+            self.assertEqual(seen["payload"]["duration"], 2)
+            self.assertEqual(seen["payload"]["source"], "comfyui-wan22-cloud")
+            self.assertEqual(seen["payload"]["settings"], {"lora": "phone", "refine": True, "upscale": True})
+            with open(saved_path, "rb") as f:
+                self.assertEqual(f.read(), b"hd-trial")
+
+            class _Err402Opener:
+                def open(self, req, timeout=30):
+                    raise urllib.error.HTTPError(
+                        req.full_url,
+                        402,
+                        "Payment Required",
+                        {},
+                        io.BytesIO(json.dumps({"error": "Free preview already used."}).encode("utf-8")),
+                    )
+
+            with mock.patch.dict(os.environ, {}, clear=True):
+                with mock.patch.object(nodes, "_build_https_opener", return_value=_Err402Opener()):
+                    with self.assertRaises(RuntimeError) as ctx:
+                        nodes.Wan22CloudGenerateNode().generate(prompt="Test", model="wan-2.2-t2v")
+            self.assertIn("studio.matchylabs.xyz/studio", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
